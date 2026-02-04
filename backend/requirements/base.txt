@@ -1,0 +1,6 @@
+# Base runtime deps shared across services
+pydantic-settings
+python-dotenv
+orjson
+structlog
+tenacity

@@ -1,0 +1,7 @@
+-r base.txt
+redis
+sqlalchemy
+asyncpg
+psycopg[binary]
+numpy
+opencv-python-headless

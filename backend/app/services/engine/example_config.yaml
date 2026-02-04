@@ -1,0 +1,38 @@
+source:
+  source_id: "cam_001"
+  type: "rtsp"
+  uri: "rtsp://user:pass@ip/stream"
+  width: 1280
+  height: 720
+  input_fps: 25
+  target_fps: 10
+  frame_skip: 0
+  reconnect:
+    enabled: true
+    max_retries: 0
+    base_delay_s: 1.0
+    max_delay_s: 10.0
+
+model:
+  model_path: "yolov8n.pt"
+  device: "auto"
+  conf: 0.3
+  iou: 0.5
+  class_filter: ["car", "bus", "truck", "motorcycle", "person"]
+
+tracker:
+  track_thresh: 0.25
+  match_thresh: 0.8
+  track_buffer: 30
+  frame_rate: 30
+
+counting:
+  line_rules:
+    - rule_id: "north_gate"
+      p1: [100, 200]
+      p2: [900, 200]
+      classes: ["car", "bus", "truck", "motorcycle"]
+  roi_rules:
+    - rule_id: "sidewalk"
+      polygon: [[50, 400], [300, 400], [300, 700], [50, 700]]
+      classes: ["person"]

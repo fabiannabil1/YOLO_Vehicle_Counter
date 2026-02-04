@@ -1,0 +1,9 @@
+-r base.txt
+redis
+opencv-python-headless
+numpy
+ultralytics
+torch
+torchvision
+torchaudio
+psycopg[binary]

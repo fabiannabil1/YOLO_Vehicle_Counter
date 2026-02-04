@@ -1,0 +1,106 @@
+version: "3.9"
+
+services:
+  postgres-timescale:
+    image: timescale/timescaledb:2.14.2-pg14
+    container_name: yolo_timescale
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-yolo}
+      POSTGRES_USER: ${POSTGRES_USER:-yolo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yolo}
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+      - ../app/infrastructure/db/schema.sql:/app/schema.sql:ro
+
+  redis:
+    image: redis:7-alpine
+    container_name: yolo_redis
+    ports:
+      - "6379:6379"
+
+  api-service:
+    build:
+      context: ..
+      dockerfile: docker/api.Dockerfile
+    container_name: yolo_api
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://yolo:yolo@postgres-timescale:5432/yolo}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    depends_on:
+      - postgres-timescale
+      - redis
+    ports:
+      - "8000:8000"
+
+  ws-service:
+    build:
+      context: ..
+      dockerfile: docker/ws.Dockerfile
+    container_name: yolo_ws
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    depends_on:
+      - redis
+    ports:
+      - "8001:8001"
+
+  ingestion-service:
+    build:
+      context: ..
+      dockerfile: docker/ingestion.Dockerfile
+    container_name: yolo_ingestion
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://yolo:yolo@postgres-timescale:5432/yolo}
+    depends_on:
+      - redis
+
+  inference-worker:
+    build:
+      context: ..
+      dockerfile: docker/inference.Dockerfile
+    container_name: yolo_inference
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://yolo:yolo@postgres-timescale:5432/yolo}
+      MODEL_PATH: ${MODEL_PATH:-yolov8n.pt}
+      MODEL_DEVICE: ${MODEL_DEVICE:-auto}
+      MODEL_CONF: ${MODEL_CONF:-0.3}
+      MODEL_IOU: ${MODEL_IOU:-0.5}
+      MODEL_CLASSES: ${MODEL_CLASSES:-car,bus,truck,motorcycle,person}
+    depends_on:
+      - redis
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  stats-aggregator:
+    build:
+      context: ..
+      dockerfile: docker/aggregator.Dockerfile
+    container_name: yolo_aggregator
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://yolo:yolo@postgres-timescale:5432/yolo}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    depends_on:
+      - postgres-timescale
+      - redis
+
+volumes:
+  timescale_data:
